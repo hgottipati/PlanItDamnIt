@@ -1,27 +1,56 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react';
 
-const ERROR_IMG_SRC =
-  'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODgiIGhlaWdodD0iODgiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIzLjciPjxyZWN0IHg9IjE2IiB5PSIxNiIgd2lkdGg9IjU2IiBoZWlnaHQ9IjU2IiByeD0iNiIvPjxwYXRoIGQ9Im0xNiA1OCAxNi0xOCAzMiAzMiIvPjxjaXJjbGUgY3g9IjUzIiBjeT0iMzUiIHI9IjciLz48L3N2Zz4KCg=='
+interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
+  /** Big glyph shown on the outdoorsy gradient when no image is available. */
+  fallbackEmoji?: string;
+  /** Optional label rendered under the emoji in the empty state. */
+  fallbackLabel?: string;
+}
 
-export function ImageWithFallback(props: React.ImgHTMLAttributes<HTMLImageElement>) {
-  const [didError, setDidError] = useState(false)
+const DEFAULT_EMOJI = '🏕️';
 
-  const handleError = () => {
-    setDidError(true)
+export function ImageWithFallback(props: ImageWithFallbackProps) {
+  const { src, alt, style, className, fallbackEmoji, fallbackLabel, ...rest } = props;
+
+  const hasSrc = typeof src === 'string' && src.trim().length > 0;
+  const [didError, setDidError] = useState(!hasSrc);
+
+  useEffect(() => {
+    setDidError(!hasSrc);
+  }, [hasSrc]);
+
+  if (didError) {
+    return (
+      <div
+        className={`relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#FDEDD7] via-[#FFF9F0] to-[#DDF3E8] ${className ?? ''}`}
+        style={style}
+        role="img"
+        aria-label={alt || fallbackLabel || 'No image available'}
+        data-original-url={src}
+      >
+        <div className="absolute inset-0 opacity-[0.35] bg-[radial-gradient(circle_at_20%_20%,rgba(244,162,97,0.35),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(47,143,110,0.3),transparent_45%)]" />
+        <div className="relative flex flex-col items-center justify-center gap-1.5 text-center px-4">
+          <span className="text-5xl drop-shadow-sm select-none" aria-hidden>
+            {fallbackEmoji ?? DEFAULT_EMOJI}
+          </span>
+          {fallbackLabel ? (
+            <span className="text-xs font-bold uppercase tracking-wider text-[#1F6B53]/70">
+              {fallbackLabel}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    );
   }
 
-  const { src, alt, style, className, ...rest } = props
-
-  return didError ? (
-    <div
-      className={`inline-block bg-gray-100 text-center align-middle ${className ?? ''}`}
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
       style={style}
-    >
-      <div className="flex items-center justify-center w-full h-full">
-        <img src={ERROR_IMG_SRC} alt="Error loading image" {...rest} data-original-url={src} />
-      </div>
-    </div>
-  ) : (
-    <img src={src} alt={alt} className={className} style={style} {...rest} onError={handleError} />
-  )
+      {...rest}
+      onError={() => setDidError(true)}
+    />
+  );
 }

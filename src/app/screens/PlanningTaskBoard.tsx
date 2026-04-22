@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Plus, Sparkles } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTrip } from '@/hooks/useTrips';
-import { useTasks, useUpdateTask, useDeleteTask } from '@/hooks/useTasks';
+import { useTasks, useUpdateTask, useDeleteTask, useCreateTask } from '@/hooks/useTasks';
+import { useGenerateTasks } from '@/hooks/useAI';
+import { TasksResultDialog, type AITask } from '../components/AIResultDialog';
 import { TaskFormDialog } from '../components/TaskFormDialog';
 
 function formatDate(date: string | null): string {
@@ -18,7 +20,33 @@ export function PlanningTaskBoard() {
   const { data: tasks, isLoading } = useTasks(tripId);
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
+  const createTask = useCreateTask();
+  const aiTasks = useGenerateTasks();
   const [showTaskForm, setShowTaskForm] = useState(false);
+  const [showAIDialog, setShowAIDialog] = useState(false);
+  const [aiGeneratedTasks, setAiGeneratedTasks] = useState<AITask[] | null>(null);
+
+  async function handleGenerateTasks() {
+    if (!trip || !tripId) return;
+    setShowAIDialog(true);
+    setAiGeneratedTasks(null);
+    const result = await aiTasks.generate({
+      title: trip.title,
+      location: trip.location,
+      startDate: trip.start_date,
+      endDate: trip.end_date,
+    });
+    setAiGeneratedTasks(result);
+  }
+
+  async function applyAITasks(selected: AITask[]) {
+    if (!tripId) return;
+    for (const task of selected) {
+      await createTask.mutateAsync({ trip_id: tripId, title: task.title, category: task.category });
+    }
+    setShowAIDialog(false);
+    setAiGeneratedTasks(null);
+  }
 
   const completedTasks = tasks?.filter(t => t.completed) ?? [];
   const incompleteTasks = tasks?.filter(t => !t.completed) ?? [];
@@ -41,7 +69,7 @@ export function PlanningTaskBoard() {
         initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5 }}
-        className="sticky top-0 z-50 backdrop-blur-xl bg-white/80 border-b border-border"
+        className="sticky top-0 z-50 backdrop-blur-xl bg-white/80 border-b border-border safe-top"
       >
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
           <button onClick={() => navigate(tripId ? `/trips/${tripId}` : '/')} className="p-2 hover:bg-muted/50 rounded-xl transition-colors">
@@ -164,12 +192,26 @@ export function PlanningTaskBoard() {
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
               onClick={() => setShowTaskForm(true)}
-              className="w-full mb-8 p-5 rounded-3xl border-2 border-dashed border-border hover:border-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-muted-foreground hover:text-primary group"
+              className="w-full p-5 rounded-3xl border-2 border-dashed border-border hover:border-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-muted-foreground hover:text-primary group"
             >
               <div className="w-8 h-8 rounded-xl bg-muted group-hover:bg-primary/10 flex items-center justify-center transition-colors">
                 <Plus className="w-5 h-5" />
               </div>
               <span className="font-semibold">Add New Task</span>
+            </motion.button>
+
+            {/* AI Generate Tasks */}
+            <motion.button
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.4, delay: 0.35 }}
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.99 }}
+              onClick={handleGenerateTasks}
+              className="w-full mb-8 mt-3 p-4 rounded-3xl bg-gradient-to-br from-violet-50 to-fuchsia-50 border-2 border-violet-200 hover:border-violet-400 hover:from-violet-100 hover:to-fuchsia-100 transition-all flex items-center justify-center gap-2 text-violet-600 group"
+            >
+              <Sparkles className="w-5 h-5" />
+              <span className="font-semibold text-sm">Generate Tasks with AI</span>
             </motion.button>
 
             {/* Completed Tasks */}
@@ -240,6 +282,16 @@ export function PlanningTaskBoard() {
           tripId={tripId}
         />
       )}
+
+      <TasksResultDialog
+        open={showAIDialog}
+        loading={aiTasks.loading}
+        error={aiTasks.error}
+        tasks={aiGeneratedTasks}
+        onApply={applyAITasks}
+        onRegenerate={handleGenerateTasks}
+        onClose={() => { setShowAIDialog(false); setAiGeneratedTasks(null); }}
+      />
     </div>
   );
 }

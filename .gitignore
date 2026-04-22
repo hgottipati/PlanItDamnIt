@@ -4,3 +4,18 @@ dist
 *.local
 .wrangler
 .env
+
+# Capacitor / iOS
+# NOTE: We intentionally commit ios/ itself (it contains source + config that
+# belongs in version control). These exclusions are for build artifacts,
+# Xcode user-specific state, and things Capacitor regenerates from dist/.
+ios/App/App/public
+ios/App/Pods
+ios/App/build
+ios/DerivedData
+ios/App/App.xcodeproj/project.xcworkspace/xcuserdata
+ios/App/App.xcodeproj/xcuserdata
+ios/App/App.xcworkspace/xcuserdata
+ios/.build
+*.xcuserstate
+*.hmap

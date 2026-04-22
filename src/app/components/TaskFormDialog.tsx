@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCreateTask } from '@/hooks/useTasks';
+import { DatePicker } from './DatePicker';
 
 interface TaskFormDialogProps {
   open: boolean;
@@ -90,12 +91,7 @@ export function TaskFormDialog({ open, onClose, tripId }: TaskFormDialogProps) {
 
               <div>
                 <label className="block text-sm font-medium mb-2">Due Date</label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
-                />
+                <DatePicker value={dueDate} onChange={setDueDate} placeholder="When is it due?" />
               </div>
 
               <div>

@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { X, CalendarIcon } from 'lucide-react';
+import { X, MapPin, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useCreateTrip, useUpdateTrip } from '@/hooks/useTrips';
 import type { Trip, TripInsert } from '@/types/database';
+import { DateRangePicker } from './DateRangePicker';
 
 interface TripFormDialogProps {
   open: boolean;
@@ -19,6 +20,22 @@ const TRIP_IMAGES = [
   'https://images.unsplash.com/photo-1500937014340-8e738b8a78cd?w=600&h=400&fit=crop',
 ];
 
+async function geocode(location: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(location)}&limit=1`,
+      { headers: { 'Accept-Language': 'en' } }
+    );
+    const data = await res.json();
+    if (data.length > 0) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+  } catch {
+    // silent fail — coordinates are optional
+  }
+  return null;
+}
+
 export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
   const createTrip = useCreateTrip();
   const updateTrip = useUpdateTrip();
@@ -31,6 +48,8 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
   const [imageUrl, setImageUrl] = useState('');
   const [people, setPeople] = useState('');
   const [status, setStatus] = useState<'upcoming' | 'in-progress' | 'completed'>('upcoming');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [geocoding, setGeocoding] = useState(false);
 
   useEffect(() => {
     if (trip) {
@@ -41,6 +60,7 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
       setImageUrl(trip.image_url ?? '');
       setPeople(trip.people?.join(', ') ?? '');
       setStatus(trip.status);
+      setCoords(trip.latitude && trip.longitude ? { lat: trip.latitude, lng: trip.longitude } : null);
     } else {
       setTitle('');
       setLocation('');
@@ -49,12 +69,37 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
       setImageUrl(TRIP_IMAGES[Math.floor(Math.random() * TRIP_IMAGES.length)]);
       setPeople('');
       setStatus('upcoming');
+      setCoords(null);
     }
   }, [trip, open]);
+
+  // Auto-suggest status when dates change (only for new trips)
+  useEffect(() => {
+    if (trip || !endDate) return; // don't override when editing or no date set
+    const end = new Date(endDate + 'T00:00:00');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (end < today) setStatus('completed');
+    else setStatus('upcoming');
+  }, [endDate, trip]);
+
+  async function handleLocationBlur() {
+    if (!location.trim() || coords) return;
+    setGeocoding(true);
+    const result = await geocode(location);
+    setCoords(result);
+    setGeocoding(false);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
+
+    // Geocode if we have a location but no coords yet
+    let finalCoords = coords;
+    if (location.trim() && !finalCoords) {
+      finalCoords = await geocode(location);
+    }
 
     const tripData: TripInsert = {
       title: title.trim(),
@@ -64,6 +109,8 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
       image_url: imageUrl.trim() || null,
       people: people ? people.split(',').map(p => p.trim()).filter(Boolean) : [],
       status,
+      latitude: finalCoords?.lat ?? null,
+      longitude: finalCoords?.lng ?? null,
     };
 
     if (isEditing && trip) {
@@ -92,75 +139,66 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ type: 'spring', damping: 25 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg bg-white rounded-3xl overflow-hidden shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="relative w-full max-w-lg bg-white rounded-3xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
           >
-            <div className="flex items-center justify-between p-6 border-b border-border/50">
+            {/* Sticky header */}
+            <div className="flex items-center justify-between p-6 border-b border-border/50 flex-shrink-0">
               <h2 className="text-xl font-bold">{isEditing ? 'Edit Trip' : 'New Trip'}</h2>
-              <button
-                onClick={onClose}
-                className="w-9 h-9 rounded-full hover:bg-muted flex items-center justify-center transition-colors"
-              >
+              <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-muted flex items-center justify-center transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {/* Scrollable content — hidden scrollbar */}
+            <div className="overflow-y-auto flex-1 scrollbar-hide">
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               <div>
                 <label className="block text-sm font-medium mb-2">Trip Name *</label>
                 <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Beach Camping Weekend"
-                  required
+                  type="text" value={title} onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Beach Camping Weekend" required
                   className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">Location</label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g., Bend, Oregon"
-                  className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
-                />
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <input
+                    type="text" value={location}
+                    onChange={(e) => { setLocation(e.target.value); setCoords(null); }}
+                    onBlur={handleLocationBlur}
+                    placeholder="e.g., Bend, Oregon"
+                    className="w-full pl-10 pr-10 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    {geocoding ? (
+                      <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
+                    ) : coords ? (
+                      <span title="Located on map" className="text-sm">📍</span>
+                    ) : null}
+                  </div>
+                </div>
+                {coords && (
+                  <p className="text-xs text-primary mt-1 ml-1">✓ Found on map</p>
+                )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Start Date</label>
-                  <div className="relative">
-                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">End Date</label>
-                  <div className="relative">
-                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <input
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
-                    />
-                  </div>
-                </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">Dates</label>
+                <DateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+                  placeholder="When is this trip?"
+                />
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">People</label>
                 <input
-                  type="text"
-                  value={people}
-                  onChange={(e) => setPeople(e.target.value)}
+                  type="text" value={people} onChange={(e) => setPeople(e.target.value)}
                   placeholder="e.g., Sarah, Mike, Alex (comma separated)"
                   className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
                 />
@@ -169,9 +207,7 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
               <div>
                 <label className="block text-sm font-medium mb-2">Cover Image URL</label>
                 <input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
                   className="w-full px-4 py-3 rounded-2xl bg-muted/50 border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/30 transition-all"
                 />
@@ -184,41 +220,41 @@ export function TripFormDialog({ open, onClose, trip }: TripFormDialogProps) {
 
               <div>
                 <label className="block text-sm font-medium mb-2">Status</label>
-                <div className="flex gap-2">
-                  {(['upcoming', 'in-progress', 'completed'] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setStatus(s)}
-                      className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                        status === s
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'bg-muted/50 hover:bg-muted'
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { value: 'upcoming', label: 'Upcoming', emoji: '📅', hint: 'Future trip' },
+                    { value: 'in-progress', label: 'In Progress', emoji: '🚗', hint: 'Happening now' },
+                    { value: 'completed', label: 'Completed', emoji: '✅', hint: 'Past trip' },
+                  ] as const).map((s) => (
+                    <button key={s.value} type="button" onClick={() => setStatus(s.value)}
+                      className={`flex flex-col items-center gap-1 px-3 py-3 rounded-2xl text-sm font-medium transition-all border-2 ${
+                        status === s.value
+                          ? 'border-primary bg-primary/5 text-primary'
+                          : 'border-transparent bg-muted/50 hover:bg-muted text-foreground'
                       }`}
                     >
-                      {s.charAt(0).toUpperCase() + s.slice(1).replace('-', ' ')}
+                      <span className="text-xl">{s.emoji}</span>
+                      <span className="font-semibold text-xs">{s.label}</span>
+                      <span className="text-[10px] text-muted-foreground font-normal">{s.hint}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
+                <button type="button" onClick={onClose}
                   className="flex-1 px-5 py-3.5 rounded-2xl bg-muted hover:bg-muted/70 font-semibold transition-all"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isPending || !title.trim()}
+                <button type="submit" disabled={isPending || !title.trim()}
                   className="flex-1 px-5 py-3.5 rounded-2xl bg-gradient-to-br from-primary to-accent text-white font-semibold transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Trip'}
                 </button>
               </div>
             </form>
+            </div>{/* end scrollable */}
           </motion.div>
         </motion.div>
       )}

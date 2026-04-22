@@ -1,3 +1,116 @@
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';
+
+/* DateRangePicker — muted highlight of the saved trip range before the user picks new check-in */
+td:has(.trip-saved-span) {
+  background-color: hsl(var(--muted) / 0.6);
+}
+button.trip-saved-span:not([disabled]) {
+  background-color: transparent;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------------------
+ * Safe-area helpers for iOS / Android standalone (PWA + future Capacitor).
+ * These env(...) values resolve to 0 in browsers without notches, so adding
+ * them to existing layouts has no visible effect on desktop or non-notched web.
+ * ------------------------------------------------------------------------- */
+@supports (padding: max(0px)) {
+  .safe-top    { padding-top:    env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-left   { padding-left:   env(safe-area-inset-left); }
+  .safe-right  { padding-right:  env(safe-area-inset-right); }
+  /* Add safe-area inset ON TOP of an existing padding value. */
+  .safe-bottom-additive { padding-bottom: calc(env(safe-area-inset-bottom) + var(--sab-extra, 0px)); }
+}
+
+/* ---------------------------------------------------------------------------
+ * Mapbox GL control positioning.
+ *
+ * The Mapbox wordmark (bottom-left) and attribution (bottom-right) are
+ * required to be visible by Mapbox's TOS — we can reposition but not hide.
+ * Our app has a fixed bottom nav bar (5rem tall + safe-area-inset-bottom),
+ * so without adjustment the wordmark sits BEHIND the nav or floats in a
+ * dead zone above it. We push both controls up so they land just above the
+ * nav bar, where they read as part of the map's own chrome.
+ *
+ * Scoped to `.map-full-bleed` so other future map embeds (without our nav)
+ * can use the default Mapbox positioning.
+ * ------------------------------------------------------------------------- */
+.map-full-bleed .mapboxgl-ctrl-bottom-left,
+.map-full-bleed .mapboxgl-ctrl-bottom-right {
+  bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
+}
+.map-full-bleed .mapboxgl-ctrl-attrib {
+  background-color: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 999px;
+  margin: 0 0 0.25rem 0.5rem;
+  padding: 0 0.5rem;
+  font-size: 10px;
+}
+
+/* Nicer touch behavior in standalone mode — no-op in regular browsers. */
+@media (display-mode: standalone) {
+  html, body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Same touch polish when running inside the Capacitor WebView. display-mode
+ * standalone isn't reliably advertised inside the native container, so we
+ * key off the `capacitor-native` class that nativePlatform.ts sets on <html>
+ * at boot. Extras here vs. PWA: prevent whole-document rubber-banding at
+ * the root while still allowing inner scroll containers to bounce (that's
+ * what makes iOS scroll feel alive, even though some reviewers complain
+ * when the entire page drifts). */
+.capacitor-native,
+.capacitor-native body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Tiny hit against font size-adjust on rapid focus changes that can make
+   * the whole layout micro-shake on iOS 17+. */
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Long-press text selection inside the native app feels out of place on
+ * chrome-like surfaces (nav bar, cards, buttons). We still opt IN to
+ * selection on typography elements below. */
+.capacitor-native {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.capacitor-native input,
+.capacitor-native textarea,
+.capacitor-native [contenteditable="true"],
+.capacitor-native .allow-select,
+.capacitor-native p,
+.capacitor-native h1,
+.capacitor-native h2,
+.capacitor-native h3 {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Prevent iOS zoom-on-focus for sub-16px inputs without affecting desktop sizing. */
+@supports (-webkit-touch-callout: none) {
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="url"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="password"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}

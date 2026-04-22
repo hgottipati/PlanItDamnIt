@@ -2,43 +2,56 @@
 
 :root {
   --font-size: 16px;
-  --background: #F8FDFB;
+  --background: #FFF9F0;
   --foreground: #1A2E2A;
   --card: #ffffff;
   --card-foreground: #1A2E2A;
   --popover: #ffffff;
   --popover-foreground: #1A2E2A;
-  --primary: #3B9B7E;
+  --primary: #2F8F6E;
   --primary-foreground: #ffffff;
   --secondary: #5BA8D9;
   --secondary-foreground: #ffffff;
-  --muted: #EDF7F3;
+  --muted: #F3EEE2;
   --muted-foreground: #6B8A81;
-  --accent: #47C4A1;
+  --accent: #F4A261;
   --accent-foreground: #ffffff;
   --destructive: #E94B4B;
   --destructive-foreground: #ffffff;
   --border: rgba(26, 46, 42, 0.08);
   --input: transparent;
-  --input-background: #F8FDFB;
+  --input-background: #FFFCF5;
   --switch-background: #C8DFD7;
   --font-weight-medium: 600;
   --font-weight-normal: 400;
-  --ring: #3B9B7E;
-  --chart-1: #3B9B7E;
-  --chart-2: #5BA8D9;
-  --chart-3: #47C4A1;
-  --chart-4: #7BC9B3;
-  --chart-5: #88C8E8;
+  --ring: #2F8F6E;
+
+  /* Outdoorsy palette — use as Tailwind arbitrary values or via --color-* tokens below. */
+  --forest: #2F8F6E;      /* evergreen primary */
+  --forest-deep: #1F6B53;
+  --moss: #7BC9B3;
+  --sky: #5BA8D9;         /* lake & sky blue */
+  --sky-soft: #88C8E8;
+  --amber: #F4A261;       /* late-afternoon sun */
+  --sunset: #E76F51;      /* canyon sunset */
+  --campfire: #D94F32;    /* ember red */
+  --sand: #F3EEE2;        /* sandy neutral */
+  --pine: #1A2E2A;
+
+  --chart-1: var(--forest);
+  --chart-2: var(--sky);
+  --chart-3: var(--amber);
+  --chart-4: var(--sunset);
+  --chart-5: var(--moss);
   --radius: 1rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #1A2E2A;
-  --sidebar-primary: #3B9B7E;
+  --sidebar-primary: var(--forest);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #EDF7F3;
   --sidebar-accent-foreground: #1A2E2A;
   --sidebar-border: rgba(26, 46, 42, 0.08);
-  --sidebar-ring: #3B9B7E;
+  --sidebar-ring: var(--forest);
 }
 
 .dark {
@@ -105,6 +118,18 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+
+  /* Outdoorsy color tokens — bg-forest, text-sunset, border-amber, etc. */
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-moss: var(--moss);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-amber: var(--amber);
+  --color-sunset: var(--sunset);
+  --color-campfire: var(--campfire);
+  --color-sand: var(--sand);
+  --color-pine: var(--pine);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -125,7 +150,14 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    background-color: var(--background);
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(244, 162, 97, 0.18), transparent 45%),
+      radial-gradient(circle at 88% 10%, rgba(91, 168, 217, 0.18), transparent 45%),
+      radial-gradient(circle at 50% 100%, rgba(47, 143, 110, 0.14), transparent 55%),
+      linear-gradient(180deg, #FFF9F0 0%, #F6F4EA 100%);
+    background-attachment: fixed;
   }
 
   /**
@@ -206,5 +238,37 @@
     animation: shimmer 3s infinite;
     background: linear-gradient(to right, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
     background-size: 1000px 100%;
+  }
+
+  /* Playful sticker-style shadow used by cards, pills, hero CTAs. */
+  .sticker {
+    box-shadow:
+      0 1px 0 rgba(26, 46, 42, 0.04),
+      0 8px 24px rgba(26, 46, 42, 0.08),
+      0 2px 4px rgba(244, 162, 97, 0.06);
+  }
+  .sticker-lg {
+    box-shadow:
+      0 2px 0 rgba(26, 46, 42, 0.05),
+      0 16px 36px rgba(26, 46, 42, 0.12),
+      0 4px 8px rgba(244, 162, 97, 0.08);
+  }
+  .campfire-glow {
+    box-shadow:
+      0 10px 30px rgba(217, 79, 50, 0.25),
+      0 4px 12px rgba(244, 162, 97, 0.3);
+  }
+  .forest-glow {
+    box-shadow:
+      0 10px 30px rgba(47, 143, 110, 0.25),
+      0 4px 12px rgba(123, 201, 179, 0.25);
+  }
+
+  /* Painterly gradient for hero text / marquee CTAs. */
+  .gradient-text {
+    background: linear-gradient(120deg, var(--forest) 0%, var(--sky) 50%, var(--sunset) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
 }

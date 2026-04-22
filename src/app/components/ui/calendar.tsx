@@ -33,18 +33,28 @@ function Calendar({
         ),
         month_grid: "w-full border-collapse space-x-1",
         weekdays: "flex",
-        weekday:
-          "text-muted-foreground rounded-md w-8 font-normal text-[0.8rem]",
+        weekday: "text-muted-foreground rounded-md w-8 font-normal text-[0.8rem]",
         week: "flex w-full mt-2",
-        day: "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-accent [&:has([aria-selected])]:rounded-md",
+        // Range bar sits on the <td>; rounded ends at range_start / range_end
+        day: cn(
+          "relative p-0 text-center text-sm focus-within:relative focus-within:z-20",
+          "[&:has(.cal-range-start)]:bg-primary/10 [&:has(.cal-range-start)]:rounded-l-full",
+          "[&:has(.cal-range-middle)]:bg-primary/10",
+          "[&:has(.cal-range-end)]:bg-primary/10 [&:has(.cal-range-end)]:rounded-r-full",
+        ),
         day_button: cn(
           buttonVariants({ variant: "ghost" }),
-          "size-8 p-0 font-normal aria-selected:opacity-100",
+          "size-8 p-0 font-normal rounded-full",
         ),
+        // Start & end: solid primary circle
         selected:
           "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-        today: "bg-accent text-accent-foreground",
-        outside: "text-muted-foreground aria-selected:text-muted-foreground",
+        // Named classes we target via `has()` above
+        range_start: "cal-range-start",
+        range_middle: "cal-range-middle !bg-transparent !text-foreground hover:!bg-primary/20",
+        range_end: "cal-range-end",
+        today: "text-primary font-semibold underline underline-offset-2 decoration-primary/40",
+        outside: "text-muted-foreground opacity-50 aria-selected:text-muted-foreground",
         disabled: "text-muted-foreground opacity-50",
         hidden: "invisible",
         ...classNames,
